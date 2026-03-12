@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pomodoro Timer</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f172a; color: #f1f5f9; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+.app { padding: 2rem 1rem; max-width: 480px; width: 100%; margin: 0 auto; text-align: center; }
+h1 { font-size: 22px; font-weight: 600; margin-bottom: 1.5rem; color: #f1f5f9; }
+.mode-tabs { display: flex; gap: 8px; justify-content: center; margin-bottom: 2rem; }
+.mode-btn { border: 1px solid rgba(255,255,255,0.15); background: transparent; border-radius: 20px; padding: 6px 18px; font-size: 13px; cursor: pointer; color: #94a3b8; transition: all 0.2s; }
+.mode-btn.active { background: #f1f5f9; color: #0f172a; border-color: #f1f5f9; font-weight: 600; }
+.timer-ring { position: relative; width: 240px; height: 240px; margin: 0 auto 2rem; }
+.timer-ring svg { transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: rgba(255,255,255,0.08); stroke-width: 8; }
+.ring-progress { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1s linear, stroke 0.3s; }
+.timer-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.timer-display { font-size: 52px; font-weight: 500; color: #f1f5f9; line-height: 1; letter-spacing: -2px; }
+.timer-label { font-size: 13px; color: #64748b; margin-top: 6px; }
+.controls { display: flex; gap: 12px; justify-content: center; margin-bottom: 2rem; }
+.btn-main { background: #f1f5f9; color: #0f172a; border: none; border-radius: 12px; padding: 12px 40px; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
+.btn-main:hover { opacity: 0.85; }
+.btn-reset { background: transparent; border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; padding: 12px 20px; font-size: 15px; cursor: pointer; color: #94a3b8; transition: all 0.2s; }
+.btn-reset:hover { background: rgba(255,255,255,0.08); color: #f1f5f9; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+.stat { background: #1e293b; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px 8px; }
+.stat-num { font-size: 20px; font-weight: 600; color: #f1f5f9; }
+.stat-label { font-size: 11px; color: #64748b; margin-top: 2px; }
+.settings { background: #1e293b; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 16px; }
+.settings-title { font-size: 13px; font-weight: 600; color: #64748b; margin-bottom: 12px; text-align: left; text-transform: uppercase; letter-spacing: 0.05em; }
+.setting-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.setting-row:last-child { margin-bottom: 0; }
+.setting-label { font-size: 14px; color: #e2e8f0; }
+.setting-controls { display: flex; align-items: center; gap: 10px; }
+.setting-btn { background: rgba(255,255,255,0.08); border: none; border-radius: 6px; width: 28px; height: 28px; cursor: pointer; font-size: 16px; color: #f1f5f9; display: flex; align-items: center; justify-content: center; transition: background 0.2s; }
+.setting-btn:hover { background: rgba(255,255,255,0.15); }
+.setting-val { font-size: 14px; font-weight: 600; color: #f1f5f9; min-width: 28px; text-align: center; }
+.setting-input { font-size: 15px; font-weight: 700; color: #f59e0b; width: 60px; text-align: center; background: #0f172a; border: 2px solid #f59e0b; border-radius: 8px; padding: 6px 8px; outline: none; -moz-appearance: textfield; }
+.setting-input::-webkit-outer-spin-button, .setting-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.setting-input:focus { border-color: #f59e0b; }
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #f1f5f9; color: #0f172a; padding: 10px 20px; border-radius: 20px; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>🍅 Pomodoro Timer</h1>
+
+  <div class="mode-tabs">
+    <button class="mode-btn active" id="btn-pomodoro" onclick="setMode('pomodoro')">Pomodoro</button>
+    <button class="mode-btn" id="btn-short" onclick="setMode('short')">Short Break</button>
+    <button class="mode-btn" id="btn-long" onclick="setMode('long')">Long Break</button>
+  </div>
+
+  <div class="timer-ring">
+    <svg width="240" height="240" viewBox="0 0 240 240">
+      <circle class="ring-bg" cx="120" cy="120" r="108"/>
+      <circle class="ring-progress" id="ring" cx="120" cy="120" r="108"/>
+    </svg>
+    <div class="timer-center">
+      <div class="timer-display" id="display">25:00</div>
+      <div class="timer-label" id="modeLabel">Focus Time</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn-reset" onclick="resetTimer()">↺ Reset</button>
+    <button class="btn-main" id="startBtn" onclick="toggleTimer()">Start</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-num" id="statPomodoros">0</div><div class="stat-label">Pomodoros</div></div>
+    <div class="stat"><div class="stat-num" id="statFocus">0m</div><div class="stat-label">Focus time</div></div>
+    <div class="stat"><div class="stat-num" id="statStreak">0</div><div class="stat-label">Streak</div></div>
+  </div>
+
+  <div class="settings">
+    <div class="settings-title">Settings (minutes)</div>
+    <div class="setting-row">
+      <span class="setting-label">Pomodoro</span>
+      <div class="setting-controls">
+        <button class="setting-btn" onclick="changeSetting('pomodoro',-1)">−</button>
+        <input class="setting-input" id="set-pomodoro" type="number" value="25" min="1" max="60" onchange="setDirectValue('pomodoro',this.value)" />
+        <button class="setting-btn" onclick="changeSetting('pomodoro',1)">+</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">Short Break</span>
+      <div class="setting-controls">
+        <button class="setting-btn" onclick="changeSetting('short',-1)">−</button>
+        <input class="setting-input" id="set-short" type="number" value="5" min="1" max="60" onchange="setDirectValue('short',this.value)" />
+        <button class="setting-btn" onclick="changeSetting('short',1)">+</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">Long Break</span>
+      <div class="setting-controls">
+        <button class="setting-btn" onclick="changeSetting('long',-1)">−</button>
+        <input class="setting-input" id="set-long" type="number" value="15" min="1" max="60" onchange="setDirectValue('long',this.value)" />
+        <button class="setting-btn" onclick="changeSetting('long',1)">+</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const CIRCUMFERENCE = 2 * Math.PI * 108;
+const settings = { pomodoro: 25, short: 5, long: 15 };
+const labels = { pomodoro: 'Focus Time', short: 'Short Break', long: 'Long Break' };
+const colors = { pomodoro: '#e24b4a', short: '#1D9E75', long: '#378ADD' };
+
+let mode = 'pomodoro';
+let timeLeft = 25 * 60;
+let totalTime = 25 * 60;
+let running = false;
+let interval = null;
+let pomodoros = 0;
+let focusMinutes = 0;
+let streak = 0;
+
+function setMode(m) {
+  if (running) toggleTimer();
+  mode = m;
+  ['pomodoro','short','long'].forEach(k => {
+    document.getElementById('btn-' + k).classList.toggle('active', k === m);
+  });
+  resetTimer();
+}
+
+function updateRing() {
+  const ring = document.getElementById('ring');
+  const pct = timeLeft / totalTime;
+  ring.style.strokeDasharray = CIRCUMFERENCE;
+  ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - pct);
+  ring.style.stroke = colors[mode];
+}
+
+function updateDisplay() {
+  const m = Math.floor(timeLeft / 60);
+  const s = timeLeft % 60;
+  document.getElementById('display').textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+  document.getElementById('modeLabel').textContent = labels[mode];
+  updateRing();
+}
+
+function toggleTimer() {
+  running = !running;
+  document.getElementById('startBtn').textContent = running ? 'Pause' : 'Resume';
+  if (running) {
+    interval = setInterval(() => {
+      timeLeft--;
+      updateDisplay();
+      if (timeLeft <= 0) {
+        clearInterval(interval);
+        running = false;
+        onComplete();
+      }
+    }, 1000);
+  } else {
+    clearInterval(interval);
+  }
+}
+
+function resetTimer() {
+  clearInterval(interval);
+  interval = null;
+  running = false;
+  timeLeft = settings[mode] * 60;
+  totalTime = settings[mode] * 60;
+  document.getElementById('startBtn').textContent = 'Start';
+  const ring = document.getElementById('ring');
+  ring.style.transition = 'none';
+  setTimeout(() => { ring.style.transition = 'stroke-dashoffset 1s linear, stroke 0.3s'; updateDisplay(); }, 50);
+  updateDisplay();
+}
+
+function onComplete() {
+  document.getElementById('startBtn').textContent = 'Start';
+  if (mode === 'pomodoro') {
+    pomodoros++;
+    focusMinutes += settings.pomodoro;
+    streak++;
+    document.getElementById('statPomodoros').textContent = pomodoros;
+    document.getElementById('statFocus').textContent = focusMinutes + 'm';
+    document.getElementById('statStreak').textContent = streak;
+    showToast('🎉 Pomodoro complete! Take a break.');
+  } else {
+    showToast('💪 Break over! Time to focus.');
+  }
+  timeLeft = settings[mode] * 60;
+  totalTime = settings[mode] * 60;
+  updateDisplay();
+}
+
+function setDirectValue(key, val) {
+  const num = Math.max(1, Math.min(60, parseInt(val) || 1));
+  settings[key] = num;
+  document.getElementById('set-' + key).value = num;
+  if (key === mode) resetTimer();
+}
+
+function changeSetting(key, delta) {
+  settings[key] = Math.max(1, Math.min(60, settings[key] + delta));
+  document.getElementById('set-' + key).value = settings[key];
+  if (key === mode) resetTimer();
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+updateDisplay();
+</script>
+</body>
+</html>
